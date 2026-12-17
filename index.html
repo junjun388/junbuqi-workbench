@@ -793,10 +793,15 @@ function renderSutra(){
   const meta=CONFIG.sutraMeta[idx];
   const content=document.getElementById('sutraContent');
   if(!isToday){
-    /* 历史日期：显示当天记录 */
+    /* 历史日期：显示当天记录；无记录则按前后记录推断当天应背章节并提示 */
     const rec=state.sutraLog[cur];
+    const hasRec=!!(rec&&rec.segIdx!=null);
     const seg=CONFIG.sutraSegments[idx];
-    content.innerHTML='<div class="sutra-read">'+esc(seg)+'</div>';
+    let hh='';
+    if(meta&&meta.emoji)hh+='<div class="sutra-anchor">'+meta.emoji+'</div>';
+    if(!hasRec)hh+='<div class="sutra-tricky">⚠ 这一天没有背诵记录，显示的是当天应背的章节</div>';
+    hh+='<div class="sutra-read">'+esc(seg)+'</div>';
+    content.innerHTML=hh;
     document.getElementById('sutraSubmit').disabled=true;
     document.getElementById('sutraReset').disabled=true;
     document.getElementById('sutraResult').classList.remove('show');
@@ -859,7 +864,16 @@ function sutraDayIndex(s){
   if(cur===todayStr())return sutraCurrentIdx();
   const rec=state.sutraLog[cur];
   if(rec&&rec.segIdx!=null)return rec.segIdx;
-  return Math.min(state.sutraProgress||0,CONFIG.sutraDays-1);
+  /* 无记录的历史日期：找该日之前最近一条记录，推断当天应背的章节，而不是显示今天的进度 */
+  let best=null;
+  Object.keys(state.sutraLog||{}).forEach(k=>{
+    if(k<cur){
+      const r=state.sutraLog[k];
+      if(r&&r.segIdx!=null&&(best===null||k>best.k))best={k:k,idx:r.segIdx};
+    }
+  });
+  if(best)return Math.min(best.idx+1,CONFIG.sutraDays-1);
+  return 0;
 }
 function submitSutra(){
   const cur=sutraCursor||todayKey;
